@@ -252,7 +252,6 @@ RSpec.describe Siign::App do
             Mobile: '+33600000000',
             Language: 1
           },
-          is_test: false,
           webhook: "http://example.org/webhook?secret=#{webhook_secret}"
         ).and_return(double(body: { 'Id' => 'iddocage' }))
       post '/devis/3'
@@ -304,7 +303,6 @@ RSpec.describe Siign::App do
             Mobile: '+33600000000',
             Language: 0
           },
-          is_test: false,
           webhook: "http://example.org/webhook?secret=#{webhook_secret}"
         ).and_return(double(body: { 'Id' => 'iddocage' }))
       post '/devis/3'

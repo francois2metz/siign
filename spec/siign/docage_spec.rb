@@ -94,13 +94,12 @@ RSpec.describe Siign::Docage do
           Devis: be_a(Faraday::Multipart::FilePart)
         }
       )
-      described_class.new('user', 'token').create_full_transaction(
+      described_class.new('user', 'token', is_test: true).create_full_transaction(
         'name',
         StringIO.new('file'),
         {
           Email: 'francois@example.net'
-        },
-        is_test: true
+        }
       )
     end
   end

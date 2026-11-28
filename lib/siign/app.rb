@@ -119,7 +119,6 @@ module Siign
         quote.title,
         StringIO.new(quote_pdf),
         docage_client_payload(customer, contacts.first, quote.lang_country_code),
-        is_test: ENV.fetch('DOCAGE_TEST_MODE', 'false') != 'false',
         webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}")
       )
 
@@ -149,7 +148,7 @@ module Siign
     private
 
     def docage
-      @docage ||= Docage.new(ENV.fetch('DOCAGE_USER', nil), ENV.fetch('DOCAGE_API_KEY', nil))
+      @docage ||= Docage.new(ENV.fetch('DOCAGE_USER', nil), ENV.fetch('DOCAGE_API_KEY', nil), is_test: ENV.fetch('DOCAGE_TEST_MODE', 'false') != 'false')
     end
 
     def db

@@ -18,15 +18,16 @@ module Siign
       8 => :aborted
     }.freeze
 
-    def initialize(username, api_key)
+    def initialize(username, api_key, is_test: false)
       @username = username
       @api_key = api_key
+      @is_test = is_test
     end
 
-    def create_full_transaction(name, fileio, client, is_test: false, webhook: nil)
+    def create_full_transaction(name, fileio, client, webhook: nil)
       conn.post(
         '/Transactions/CreateFullTransaction',
-        transaction_payload(name, fileio, client, is_test: is_test, webhook: webhook)
+        transaction_payload(name, fileio, client, webhook: webhook)
       )
     end
 
@@ -50,11 +51,11 @@ module Siign
       end
     end
 
-    def transaction_payload(name, fileio, client, is_test:, webhook:)
+    def transaction_payload(name, fileio, client, webhook:)
       {
         Transaction: JSON.generate({
           Name: name,
-          IsTest: is_test,
+          IsTest: @is_test,
           TransactionFiles: [
             {
               Filename: 'devis.pdf',
