@@ -18,16 +18,26 @@ module Siign
       8 => :aborted
     }.freeze
 
+    TIIME_LANG_TO_DOCAGE = {
+      GB: 0,
+      FR: 1,
+      ES: 2,
+      DE: 3,
+      IT: 10,
+      PT: 14
+    }.freeze
+
     def initialize(username, api_key, is_test: false)
       @username = username
       @api_key = api_key
       @is_test = is_test
     end
 
-    def create_full_transaction(name, fileio, client, webhook: nil)
+    def create_transaction_from_quote(quote, fileio, customer, contact, webhook: nil)
       conn.post(
         '/Transactions/CreateFullTransaction',
-        transaction_payload(name, fileio, client, webhook: webhook)
+        transaction_payload(quote.title, fileio, client_payload(customer, contact, quote.lang_country_code),
+                            webhook: webhook)
       )
     end
 
@@ -37,6 +47,21 @@ module Siign
 
     def cancel_transaction(id)
       conn.get("/Transactions/Abort/#{id}")
+    end
+
+    def client_payload(customer, contact, lang)
+      {
+        Email: contact.email || customer.email,
+        FirstName: contact.firstname,
+        LastName: contact.lastname,
+        Address1: customer.address,
+        Address2: customer.address_complement,
+        City: customer.city,
+        ZipCode: customer.postal_code,
+        Country: customer.country.name,
+        Mobile: contact.phone || customer.phone,
+        Language: TIIME_LANG_TO_DOCAGE[lang.to_sym]
+      }
     end
 
     private
@@ -53,7 +78,7 @@ module Siign
 
     def transaction_payload(name, fileio, client, webhook:)
       {
-        Transaction: JSON.generate({
+        Transaction: {
           Name: name,
           IsTest: @is_test,
           TransactionFiles: [
@@ -71,8 +96,8 @@ module Siign
               FriendlyName: 'Client'
             }
           ]
-        }.tap { |t| t[:Webhook] = webhook unless webhook.nil? }),
-        Client: JSON.generate(client),
+        }.tap { |t| t[:Webhook] = webhook unless webhook.nil? },
+        Client: client,
         Devis: Faraday::Multipart::FilePart.new(fileio, 'application/pdf')
       }
     end

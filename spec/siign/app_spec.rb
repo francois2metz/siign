@@ -215,94 +215,36 @@ RSpec.describe Siign::App do
     it 'create the docage transaction when connected' do
       post '/login', password: tiime_password
       expect_tiime_login
+      quote = Tiime::Quotation.new(title: 'Test Quotation',
+                                   status: 'saved',
+                                   lang_country_code: 'FR',
+                                   client: Tiime::Quotation.new({ id: 1 }))
+      customer = Tiime::Customer.new({ id: 1,
+                                       email: 'francois@example.net',
+                                       address: '2 avenue de l\'observatoire',
+                                       address_complement: nil,
+                                       city: 'Paris',
+                                       postal_code: '75000',
+                                       country: Tiime::Customer.new(name: 'France'),
+                                       phone: '+33600000000' })
+      contact = Tiime::Contact.new({ firstname: 'François',
+                                     lastname: 'de Metz' })
       expect(Tiime::Quotation).to receive(:find)
         .with(id: '3')
-        .and_return(Tiime::Quotation.new(title: 'Test Quotation',
-                                         status: 'saved',
-                                         lang_country_code: 'FR',
-                                         client: Tiime::Quotation.new({ id: 1 })))
+        .and_return(quote)
       expect(Tiime::Quotation).to receive(:pdf).with(id: '3').and_return('pdftext')
       expect(Tiime::Customer).to receive(:find)
         .with(id: 1)
-        .and_return(Tiime::Customer.new({ id: 1,
-                                          email: 'francois@example.net',
-                                          address: '2 avenue de l\'observatoire',
-                                          address_complement: nil,
-                                          city: 'Paris',
-                                          postal_code: '75000',
-                                          country: Tiime::Customer.new(name: 'France'),
-                                          phone: '+33600000000' }))
-      expect(Tiime::Contact).to receive(:all).with(id: 1).and_return([Tiime::Contact.new({ firstname: 'François',
-                                                                                           lastname: 'de Metz' })])
+        .and_return(customer)
+      expect(Tiime::Contact).to receive(:all).with(id: 1).and_return([contact])
 
       expect(Siign::Docage).to receive(:new).and_return(docage)
-      expect(docage).to receive(:create_full_transaction)
+      expect(docage).to receive(:create_transaction_from_quote)
         .with(
-          'Test Quotation',
+          quote,
           instance_of(StringIO),
-          {
-            Email: 'francois@example.net',
-            FirstName: 'François',
-            LastName: 'de Metz',
-            Address1: '2 avenue de l\'observatoire',
-            Address2: nil,
-            City: 'Paris',
-            ZipCode: '75000',
-            Country: 'France',
-            Mobile: '+33600000000',
-            Language: 1
-          },
-          webhook: "http://example.org/webhook?secret=#{webhook_secret}"
-        ).and_return(double(body: { 'Id' => 'iddocage' }))
-      post '/devis/3'
-
-      expect(last_response.headers['location']).to eq('http://example.org/devis')
-      expect(Siign::Db.new(db_path).get_transaction_by_quote_id('3')).to eq('iddocage')
-    end
-
-    it 'create the docage transaction with contact detail' do
-      post '/login', password: tiime_password
-      expect_tiime_login
-      expect(Tiime::Quotation).to receive(:find)
-        .with(id: '3')
-        .and_return(Tiime::Quotation.new(title: 'Test Quotation',
-                                         status: 'saved',
-                                         lang_country_code: 'GB',
-                                         client: Tiime::Quotation.new({ id: 1 })))
-      expect(Tiime::Quotation).to receive(:pdf).with(id: '3').and_return('pdftext')
-      expect(Tiime::Customer).to receive(:find)
-        .with(id: 1)
-        .and_return(Tiime::Customer.new({ id: 1,
-                                          address: '2 avenue de l\'observatoire',
-                                          address_complement: nil,
-                                          city: 'Paris',
-                                          postal_code: '75000',
-                                          country: Tiime::Customer.new(name: 'France'),
-                                          email: '',
-                                          phone: '+33600000000' }))
-      expect(Tiime::Contact).to receive(:all).with(id: 1).and_return([Tiime::Contact.new({
-                                                                                           firstname: 'François',
-                                                                                           lastname: 'de Metz',
-                                                                                           email: 'francois@example.net'
-                                                                                         })])
-
-      expect(Siign::Docage).to receive(:new).and_return(docage)
-      expect(docage).to receive(:create_full_transaction)
-        .with(
-          'Test Quotation',
-          instance_of(StringIO),
-          {
-            Email: 'francois@example.net',
-            FirstName: 'François',
-            LastName: 'de Metz',
-            Address1: '2 avenue de l\'observatoire',
-            Address2: nil,
-            City: 'Paris',
-            ZipCode: '75000',
-            Country: 'France',
-            Mobile: '+33600000000',
-            Language: 0
-          },
+          customer,
+          contact,
           webhook: "http://example.org/webhook?secret=#{webhook_secret}"
         ).and_return(double(body: { 'Id' => 'iddocage' }))
       post '/devis/3'

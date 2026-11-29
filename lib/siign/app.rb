@@ -21,15 +21,6 @@ module Siign
       aborted: 'cancelled'
     }.freeze
 
-    TIIME_LANG_TO_DOCAGE = {
-      GB: 0,
-      FR: 1,
-      ES: 2,
-      DE: 3,
-      IT: 10,
-      PT: 14
-    }.freeze
-
     use Rack::MethodOverride
     enable :sessions
     set :session_secret, ENV.fetch('SESSION_SECRET') { SecureRandom.hex(64) }
@@ -115,10 +106,11 @@ module Siign
       customer = ::Tiime::Customer.find(id: quote.client.id)
       contacts = ::Tiime::Contact.all(id: quote.client.id)
 
-      transaction = docage.create_full_transaction(
-        quote.title,
+      transaction = docage.create_transaction_from_quote(
+        quote,
         StringIO.new(quote_pdf),
-        docage_client_payload(customer, contacts.first, quote.lang_country_code),
+        customer,
+        contacts.first,
         webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}")
       )
 
@@ -148,7 +140,8 @@ module Siign
     private
 
     def docage
-      @docage ||= Docage.new(ENV.fetch('DOCAGE_USER', nil), ENV.fetch('DOCAGE_API_KEY', nil), is_test: ENV.fetch('DOCAGE_TEST_MODE', 'false') != 'false')
+      @docage ||= Docage.new(ENV.fetch('DOCAGE_USER', nil), ENV.fetch('DOCAGE_API_KEY', nil),
+                             is_test: ENV.fetch('DOCAGE_TEST_MODE', 'false') != 'false')
     end
 
     def db
@@ -164,21 +157,6 @@ module Siign
 
     def logged?
       session[:logged] == true
-    end
-
-    def docage_client_payload(customer, contact, lang)
-      {
-        Email: contact.email || customer.email,
-        Mobile: contact.phone || customer.phone,
-        FirstName: contact.firstname,
-        LastName: contact.lastname,
-        Address1: customer.address,
-        Address2: customer.address_complement,
-        City: customer.city,
-        ZipCode: customer.postal_code,
-        Country: customer.country.name,
-        Language: TIIME_LANG_TO_DOCAGE[lang.to_sym]
-      }
     end
 
     def update_quote_status(transaction_id, transaction_status)
