@@ -15,7 +15,7 @@ RSpec.describe Siign::App do
   let(:db_path) { '/tmp/test.sqlite' }
   let(:tiime_password) { 'test' }
   let(:webhook_secret) { 'h4ck3r' }
-  let(:docage) { instance_double(Siign::Docage) }
+  let(:e_signature) { instance_double(Siign::ESignature) }
   let(:quote_notification) { instance_double(Siign::QuoteNotification) }
 
   before do
@@ -102,22 +102,22 @@ RSpec.describe Siign::App do
 
   describe 'GET /devis/:id/:transactionid' do
     it 'display a quote' do
-      Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
+      Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
       expect_tiime_login
       expect(Tiime::Quotation).to receive(:find).with(id: '2').and_return(Tiime::Quotation.new(title: 'Test Quotation'))
-      expect(Siign::Docage).to receive(:new).and_return(docage)
-      expect(docage).to receive(:get_transaction)
-        .with('iddocage')
-        .and_return(double(body: { 'MemberSummaries' => [{ 'Id' => 'memberid' }] }))
+      expect(Siign::ESignature).to receive(:new).and_return(e_signature)
+      expect(e_signature).to receive(:get_transaction)
+        .with('idsign')
+        .and_return(double(body: { 'result' => { 'signers' => { '1' => { 'signature_link' => 'link' } } } }))
 
-      get '/devis/2/iddocage'
+      get '/devis/2/idsign'
       expect(last_response).to be_ok
       expect(last_response.body).to match('Test Quotation')
     end
 
     it 'returns a 404 when the docage id doesnt exist' do
-      expect(Siign::Docage).to receive(:new).and_return(docage)
-      expect(docage).to receive(:get_transaction).with('iddocage').and_raise(Faraday::ResourceNotFound)
+      expect(Siign::ESignature).to receive(:new).and_return(e_signature)
+      expect(e_signature).to receive(:get_transaction).with('iddocage').and_raise(Faraday::ResourceNotFound)
 
       get '/devis/2/iddocage'
       expect(last_response).not_to be_ok
@@ -127,82 +127,86 @@ RSpec.describe Siign::App do
 
   describe 'POST /webhook' do
     before do
-      allow(Siign::Docage).to receive(:new).and_return(docage)
       allow(Siign::QuoteNotification).to receive(:new).and_return(quote_notification)
     end
 
     [
       {
-        docage_status: 5,
+        event: 'request.completed',
         expected_quotation_status: 'accepted',
         expected_notification_status: :signed
       },
       {
-        docage_status: 6,
+        event: 'request.stopped',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
+      },
+      {
+        event: 'request.cancelled',
+        expected_quotation_status: 'cancelled',
+        expected_notification_status: :aborted
+      },
+      {
+        event: 'request.deleted',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
+      },
+      {
+        event: 'request.expired',
         expected_quotation_status: 'cancelled',
         expected_notification_status: :expired
       },
       {
-        docage_status: 7,
+        event: 'request.declined',
         expected_quotation_status: 'refused',
         expected_notification_status: :refused
-      }, {
-        docage_status: 8,
-        expected_quotation_status: 'cancelled',
-        expected_notification_status: :aborted
+      },
+      {
+        event: 'signer.signed',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
+      },
+      {
+        event: 'signer.declined',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
+      },
+      {
+        event: 'signer.skipped',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
+      },
+      {
+        event: 'signer.expired',
+        expected_quotation_status: nil,
+        expected_notification_status: nil
       }
     ].each do |test|
-      docage_status = test[:docage_status]
+      event = test[:event]
       expected_quotation = test[:expected_quotation_status]
       expected_notification = test[:expected_notification_status]
 
-      it "for status: #{docage_status}, update status: #{expected_quotation}, notification: #{expected_notification}" do
-        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
-        expect(docage).to receive(:get_transaction)
-          .with('iddocage')
-          .and_return(double(body: { 'MemberSummaries' => [{ 'Id' => 'memberid' }] }))
-        expect_tiime_login
-        quotation = Tiime::Quotation.new(title: 'Test Quotation', status: 'saved', client_name: 'Awesome Client')
-        expect(Tiime::Quotation).to receive(:find).with(id: '2').and_return(quotation)
-        expect(quotation).to receive(:update)
-        expect(quote_notification).to receive(:notify).with(expected_notification, 'Test Quotation', 'Awesome Client')
+      it "for event: #{event}, update status: #{expected_quotation}, notification: #{expected_notification}" do
+        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
+        if expected_quotation.nil?
+          expect(Tiime::Quotation).not_to receive(:find)
+        else
+          expect_tiime_login
+          quotation = Tiime::Quotation.new(title: 'Test Quotation', status: 'saved', client_name: 'Awesome Client')
+          expect(Tiime::Quotation).to receive(:find).with(id: '2').and_return(quotation)
+          expect(quotation).to receive(:update)
+          expect(quote_notification).to receive(:notify).with(expected_notification, 'Test Quotation', 'Awesome Client')
+        end
 
         post "/webhook?secret=#{webhook_secret}",
-             JSON.generate({ Id: 'iddocage', Status: docage_status, Name: 'Test Quotation' }),
+             JSON.generate({ event: event, event_id: 'oneid', id_sign: 'idsign' }),
              'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_ok
-        expect(quotation.status).to eql(expected_quotation)
+        expect(quotation.status).to eql(expected_quotation) unless expected_quotation.nil?
       end
     end
 
-    it 'receive the webhook and dont update the quote' do
-      Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
-      expect(docage).to receive(:get_transaction)
-        .with('iddocage')
-        .and_return(double(body: { 'MemberSummaries' => [{ 'Id' => 'memberid' }] }))
-      expect_tiime_login
-      quotation = Tiime::Quotation.new(title: 'Test Quotation', status: 'saved', client_name: 'Awesome Client')
-      expect(Tiime::Quotation).to receive(:find).with(id: '2').and_return(quotation)
-      expect(quotation).not_to receive(:update)
-      expect(quote_notification).to receive(:notify).with(:active, 'Test Quotation', 'Awesome Client')
-
-      post "/webhook?secret=#{webhook_secret}",
-           JSON.generate({ Id: 'iddocage', Status: 3, Name: 'Test Quotation' }),
-           'CONTENT_TYPE' => 'application/json'
-      expect(last_response).to be_ok
-    end
-
-    it 'returns a 404 when the docage id doesnt exist' do
-      expect(docage).to receive(:get_transaction).with('iddocage').and_raise(Faraday::ResourceNotFound)
-
-      post "/webhook?secret=#{webhook_secret}",
-           JSON.generate({ Id: 'iddocage', Status: 5, Name: 'Test Quotation' }),
-           'CONTENT_TYPE' => 'application/json'
-      expect(last_response).not_to be_ok
-      expect(last_response.status).to eq(404)
-    end
-
-    it 'returns a 403 when the secret doesnt matche' do
+    it 'returns a 403 when the secret dont match' do
       post '/webhook?secret=bad',
            JSON.generate({ Id: 'iddocage', Status: 5, Name: 'Test Quotation' }),
            'CONTENT_TYPE' => 'application/json'
@@ -212,7 +216,7 @@ RSpec.describe Siign::App do
   end
 
   describe 'POST /devis/:id' do
-    it 'create the docage transaction when connected' do
+    it 'create the e_signature transaction when connected' do
       post '/login', password: tiime_password
       expect_tiime_login
       quote = Tiime::Quotation.new(title: 'Test Quotation',
@@ -238,19 +242,19 @@ RSpec.describe Siign::App do
         .and_return(customer)
       expect(Tiime::Contact).to receive(:all).with(id: 1).and_return([contact])
 
-      expect(Siign::Docage).to receive(:new).and_return(docage)
-      expect(docage).to receive(:create_transaction_from_quote)
+      expect(Siign::ESignature).to receive(:new).and_return(e_signature)
+      expect(e_signature).to receive(:create_transaction_from_quote)
         .with(
           quote,
-          instance_of(StringIO),
+          'pdftext',
           customer,
           contact,
           webhook: "http://example.org/webhook?secret=#{webhook_secret}"
-        ).and_return(double(body: { 'Id' => 'iddocage' }))
+        ).and_return(double(body: { 'result' => { 'id_sign' => 'idsign' } }))
       post '/devis/3'
 
       expect(last_response.headers['location']).to eq('http://example.org/devis')
-      expect(Siign::Db.new(db_path).get_transaction_by_quote_id('3')).to eq('iddocage')
+      expect(Siign::Db.new(db_path).get_transaction_by_quote_id('3')).to eq('idsign')
     end
 
     it 'disallow when the quote status is not saved' do
@@ -281,8 +285,8 @@ RSpec.describe Siign::App do
           .with(id: '2')
           .and_return(Tiime::Quotation.new(title: 'Test Quotation',
                                            status: 'saved'))
-        expect(Siign::Docage).to receive(:new).and_return(docage)
-        expect(docage).to receive(:cancel_transaction).with('iddocage')
+        expect(Siign::ESignature).to receive(:new).and_return(e_signature)
+        expect(e_signature).to receive(:cancel_transaction).with('iddocage')
 
         delete '/devis/2'
         expect(last_response.status).to eq(302)
@@ -298,8 +302,8 @@ RSpec.describe Siign::App do
           .with(id: '2')
           .and_return(Tiime::Quotation.new(title: 'Test Quotation',
                                            status: 'saved'))
-        expect(Siign::Docage).to receive(:new).and_return(docage)
-        expect(docage).to receive(:cancel_transaction).with('iddocage')
+        expect(Siign::ESignature).to receive(:new).and_return(e_signature)
+        expect(e_signature).to receive(:cancel_transaction).with('iddocage')
 
         post '/devis/2', _method: 'delete'
         expect(last_response.status).to eq(302)

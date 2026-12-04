@@ -14,11 +14,18 @@ module Siign
       'cancelled' => 'secondary'
     }.freeze
 
-    DOCAGE_TO_TIIME_STATUS = {
-      signed: 'accepted',
-      expired: 'cancelled',
-      refused: 'refused',
-      aborted: 'cancelled'
+    EVENT_TO_TIIME_STATUS = {
+      'request.completed' => 'accepted',
+      'request.cancelled' => 'cancelled',
+      'request.expired' => 'cancelled',
+      'request.declined' => 'refused'
+    }.freeze
+
+    EVENT_TO_NOTIFICATION = {
+      'request.completed' => :signed,
+      'request.cancelled' => :aborted,
+      'request.expired' => :expired,
+      'request.declined' => :refused
     }.freeze
 
     use Rack::MethodOverride
@@ -67,11 +74,11 @@ module Siign
     end
 
     get '/devis/:id/:transactionid' do
-      transaction = docage.get_transaction(params[:transactionid])
+      transaction = e_signature.get_transaction(params[:transactionid])
       login_tiime
       quote = ::Tiime::Quotation.find(id: params[:id])
 
-      @transaction_member_id = transaction.body['MemberSummaries'].first['Id']
+      @link = transaction.body['result']['signers']['1']['signature_link']
       @title = quote.title
 
       erb :quote, layout: :base
@@ -84,9 +91,11 @@ module Siign
 
       request.body.rewind
       data = JSON.parse request.body.read
-      docage.get_transaction(data['Id'])
-      quote = update_quote_status(data['Id'], data['Status'])
-      QuoteNotification.new.notify(Docage::DOCAGE_STATUS_TO_SYMBOL[data['Status']], data['Name'], quote.client_name)
+
+      halt unless EVENT_TO_TIIME_STATUS.keys.include?(data['event'])
+
+      quote = update_quote_status(data['id_sign'], data['event'])
+      QuoteNotification.new.notify(EVENT_TO_NOTIFICATION[data['event']], quote.title, quote.client_name)
     rescue Faraday::ResourceNotFound
       halt 404
     end
@@ -106,15 +115,15 @@ module Siign
       customer = ::Tiime::Customer.find(id: quote.client.id)
       contacts = ::Tiime::Contact.all(id: quote.client.id)
 
-      transaction = docage.create_transaction_from_quote(
+      transaction = e_signature.create_transaction_from_quote(
         quote,
-        StringIO.new(quote_pdf),
+        quote_pdf,
         customer,
         contacts.first,
         webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}")
       )
 
-      db.associate_quote_and_transaction(quote_id, transaction.body['Id'])
+      db.associate_quote_and_transaction(quote_id, transaction.body['result']['id_sign'])
 
       redirect to('/devis')
     end
@@ -130,7 +139,7 @@ module Siign
       halt 403 unless Tiime.can_cancel_transaction?(quote)
 
       transaction_id = db.get_transaction_by_quote_id(params[:id])
-      docage.cancel_transaction(transaction_id)
+      e_signature.cancel_transaction(transaction_id)
 
       db.remove_transaction(params[:id])
 
@@ -139,9 +148,8 @@ module Siign
 
     private
 
-    def docage
-      @docage ||= Docage.new(ENV.fetch('DOCAGE_USER', nil), ENV.fetch('DOCAGE_API_KEY', nil),
-                             is_test: ENV.fetch('DOCAGE_TEST_MODE', 'false') != 'false')
+    def e_signature
+      @e_signature ||= ESignature.new(ENV.fetch('E_SIGNATURE_USER_ID', nil), ENV.fetch('E_SIGNATURE_API_KEY', nil))
     end
 
     def db
@@ -159,15 +167,14 @@ module Siign
       session[:logged] == true
     end
 
-    def update_quote_status(transaction_id, transaction_status)
+    def update_quote_status(transaction_id, status)
       quote_id = db.get_quote_by_transaction_id(transaction_id)
       login_tiime
       quote = ::Tiime::Quotation.find(id: quote_id)
-      status = Docage::DOCAGE_STATUS_TO_SYMBOL[transaction_status]
 
-      return quote unless DOCAGE_TO_TIIME_STATUS.keys.include?(status)
+      return quote unless EVENT_TO_TIIME_STATUS.keys.include?(status)
 
-      quote.status = DOCAGE_TO_TIIME_STATUS[status]
+      quote.status = EVENT_TO_TIIME_STATUS[status]
       quote.update
       quote
     end
