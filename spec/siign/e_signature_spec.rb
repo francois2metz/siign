@@ -34,6 +34,7 @@ RSpec.describe Siign::ESignature do
           email_notification: false,
           external_reference: 42,
           callback_url: 'https://example.net',
+          signature_redirect: 'https://example.net/end',
           signers: [
             {
               firstname: 'François',
@@ -50,7 +51,8 @@ RSpec.describe Siign::ESignature do
         'file',
         customer,
         contact,
-        webhook: 'https://example.net'
+        webhook: 'https://example.net',
+        redirect: 'https://example.net/end'
       )
     end
 

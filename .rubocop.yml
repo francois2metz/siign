@@ -18,6 +18,9 @@ AllCops:
 Metrics/MethodLength:
   CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
 
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+
 RSpec/MessageSpies:
   EnforcedStyle: receive
 
