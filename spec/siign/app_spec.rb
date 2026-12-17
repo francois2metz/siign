@@ -100,6 +100,13 @@ RSpec.describe Siign::App do
     end
   end
 
+  describe 'GET /devis/:id/end' do
+    it 'display a message' do
+      get '/devis/2/end'
+      expect(last_response).to be_ok
+    end
+  end
+
   describe 'GET /devis/:id/:transactionid' do
     it 'display a quote' do
       Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
@@ -249,7 +256,8 @@ RSpec.describe Siign::App do
           'pdftext',
           customer,
           contact,
-          webhook: "http://example.org/webhook?secret=#{webhook_secret}"
+          webhook: "http://example.org/webhook?secret=#{webhook_secret}",
+          redirect: 'http://example.org/devis/3/end'
         ).and_return(double(body: { 'result' => { 'id_sign' => 'idsign' } }))
       post '/devis/3'
 

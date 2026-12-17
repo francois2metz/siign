@@ -73,6 +73,11 @@ module Siign
       erb :quotes, layout: :default
     end
 
+    get '/devis/:id/end' do
+      @title = 'Merci'
+      erb :end, layout: :base
+    end
+
     get '/devis/:id/:transactionid' do
       transaction = e_signature.get_transaction(params[:transactionid])
       login_tiime
@@ -120,7 +125,8 @@ module Siign
         quote_pdf,
         customer,
         contacts.first,
-        webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}")
+        webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}"),
+        redirect: url("/devis/#{params[:id]}/end")
       )
 
       db.associate_quote_and_transaction(quote_id, transaction.body['result']['id_sign'])

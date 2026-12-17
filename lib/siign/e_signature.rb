@@ -20,10 +20,10 @@ module Siign
       @api_key = api_key
     end
 
-    def create_transaction_from_quote(quote, file, customer, contact, webhook: nil)
+    def create_transaction_from_quote(quote, file, customer, contact, webhook: nil, redirect: nil)
       conn.post(
         '/v3/signature/request',
-        transaction_payload(quote, file, signer_payload(customer, contact), webhook: webhook)
+        transaction_payload(quote, file, signer_payload(customer, contact), webhook: webhook, redirect: redirect)
       )
     end
 
@@ -48,7 +48,7 @@ module Siign
       end
     end
 
-    def transaction_payload(quote, file, signer, webhook:)
+    def transaction_payload(quote, file, signer, webhook:, redirect:)
       {
         title: quote.title,
         lang: TIIME_LANG_TO_ESIGNATURE[quote.lang_country_code.to_sym],
@@ -62,7 +62,10 @@ module Siign
         external_reference: 42,
         signers: [signer],
         pdf_file_base64: Base64.strict_encode64(file)
-      }.tap { |t| t[:callback_url] = webhook unless webhook.nil? }
+      }.tap do |t|
+        t[:callback_url] = webhook unless webhook.nil?
+        t[:signature_redirect] = redirect unless redirect.nil?
+      end
     end
 
     def signer_payload(customer, contact)
