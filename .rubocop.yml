@@ -18,9 +18,15 @@ AllCops:
 Metrics/MethodLength:
   CountAsOne: ['array', 'hash', 'heredoc', 'method_call']
 
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+
 RSpec/MessageSpies:
   EnforcedStyle: receive
 
 RSpec/LeakyLocalVariable:
   Exclude:
     - 'spec/siign/app_spec.rb'
+
+RSpec/MultipleMemoizedHelpers:
+  Max: 6

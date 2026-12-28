@@ -1,6 +1,6 @@
 # Siign
 
-Integrate [Tiime][] with [Docage][] to sign quotes.
+Integrate [Tiime][] with [e-signature][] to sign quotes.
 
 Features:
 
@@ -9,6 +9,7 @@ Features:
 - Provide a simple interface for customers to sign quotes
 - Update quote status to Tiime
 - Receive notification once the quote change
+- Upload signed quote to Tiime
 
 ## Configuration
 
@@ -19,12 +20,12 @@ You should the following environment variables:
 TIIME_USER=
 # Tiime password
 TIIME_PASSWORD=
-# Docage email
-DOCAGE_USER=
-# Docage API key
-DOCAGE_API_KEY=
-# Enable docage test mode to not consume credits
-DOCAGE_TEST_MODE=true
+# Tiime folder id for signed quotes, get it by looking at network request in your browser
+TIIME_QUOTE_FOLDER=
+# e-signature user id
+E_SIGNATURE_USER_ID=
+# e-signature API key
+E_SIGNATURE_API_KEY=
 # The path to the sqlite database
 DB_PATH=
 # The webhook secret to protect the endpoint
@@ -46,4 +47,4 @@ NOTIFICATION_URL=https://xxx.com?msg=${msg}
 AGPL v3
 
 [tiime]: https://www.tiime.fr/
-[docage]: https://www.docage.com/
+[e-signature]: https://www.e-signature.eu/
