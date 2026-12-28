@@ -5,7 +5,7 @@ Integrate [Tiime][] with [e-signature][] to sign quotes.
 Features:
 
 - list Tiime quotes
-- create Docage transaction from Tiime quotes
+- create e-signature transaction from Tiime quotes
 - Provide a simple interface for customers to sign quotes
 - Update quote status to Tiime
 - Receive notification once the quote change

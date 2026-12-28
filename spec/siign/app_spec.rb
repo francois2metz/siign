@@ -124,11 +124,11 @@ RSpec.describe Siign::App do
       expect(last_response.body).to match('Test Quotation')
     end
 
-    it 'returns a 404 when the docage id doesnt exist' do
+    it 'returns a 404 when the esignture id doesnt exist' do
       expect(Siign::ESignature).to receive(:new).and_return(e_signature)
-      expect(e_signature).to receive(:get_transaction).with('iddocage').and_raise(Faraday::ResourceNotFound)
+      expect(e_signature).to receive(:get_transaction).with('idsign').and_raise(Faraday::ResourceNotFound)
 
-      get '/devis/2/iddocage'
+      get '/devis/2/idsign'
       expect(last_response).not_to be_ok
       expect(last_response.status).to eq(404)
     end
@@ -232,7 +232,7 @@ RSpec.describe Siign::App do
 
     it 'returns a 403 when the secret dont match' do
       post '/webhook?secret=bad',
-           JSON.generate({ Id: 'iddocage', Status: 5, Name: 'Test Quotation' }),
+           JSON.generate({ Id: 'idsign', Status: 5, Name: 'Test Quotation' }),
            'CONTENT_TYPE' => 'application/json'
       expect(last_response).not_to be_ok
       expect(last_response.status).to eq(403)
@@ -303,15 +303,15 @@ RSpec.describe Siign::App do
         post '/login', password: tiime_password
       end
 
-      it 'cancel the docage transaction and remove the link in db' do
-        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
+      it 'cancel the esignature transaction and remove the link in db' do
+        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
         expect_tiime_login
         expect(Tiime::Quotation).to receive(:find)
           .with(id: '2')
           .and_return(Tiime::Quotation.new(title: 'Test Quotation',
                                            status: 'saved'))
         expect(Siign::ESignature).to receive(:new).and_return(e_signature)
-        expect(e_signature).to receive(:cancel_transaction).with('iddocage')
+        expect(e_signature).to receive(:cancel_transaction).with('idsign')
 
         delete '/devis/2'
         expect(last_response.status).to eq(302)
@@ -320,15 +320,15 @@ RSpec.describe Siign::App do
         expect(Siign::Db.new(db_path).get_transaction_by_quote_id('2')).to be_nil
       end
 
-      it 'with method override cancel the docage transaction and remove the link in db' do
-        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
+      it 'with method override cancel the esignature transaction and remove the link in db' do
+        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
         expect_tiime_login
         expect(Tiime::Quotation).to receive(:find)
           .with(id: '2')
           .and_return(Tiime::Quotation.new(title: 'Test Quotation',
                                            status: 'saved'))
         expect(Siign::ESignature).to receive(:new).and_return(e_signature)
-        expect(e_signature).to receive(:cancel_transaction).with('iddocage')
+        expect(e_signature).to receive(:cancel_transaction).with('idsign')
 
         post '/devis/2', _method: 'delete'
         expect(last_response.status).to eq(302)
@@ -338,7 +338,7 @@ RSpec.describe Siign::App do
       end
 
       it 'cannot when the quote is accepted' do
-        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'iddocage')
+        Siign::Db.new(db_path).associate_quote_and_transaction('2', 'idsign')
 
         expect_tiime_login
         expect(Tiime::Quotation).to receive(:find)
