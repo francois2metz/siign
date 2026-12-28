@@ -100,6 +100,7 @@ module Siign
       halt unless EVENT_TO_TIIME_STATUS.keys.include?(data['event'])
 
       quote = update_quote_status(data['id_sign'], data['event'])
+      upload_quote_signed(quote, data) if data['event'] == 'request.completed'
       QuoteNotification.new.notify(EVENT_TO_NOTIFICATION[data['event']], quote.title, quote.client_name)
     rescue Faraday::ResourceNotFound
       halt 404
@@ -183,6 +184,23 @@ module Siign
       quote.status = EVENT_TO_TIIME_STATUS[status]
       quote.update
       quote
+    end
+
+    def upload_quote_signed(quote, data)
+      ::Tiime::Document.create(category_id: ENV.fetch('TIIME_QUOTE_FOLDER', nil),
+                               file: Siign::FakeFile.new(
+                                 Base64.strict_decode64(data['pdf_file_base64']), "devis-#{quote.number}-signed.pdf"
+                               ))
+    end
+  end
+
+  # Fake file to upload document to tiime
+  class FakeFile < StringIO
+    attr_reader :path
+
+    def initialize(string, filename)
+      super(string)
+      @path = filename
     end
   end
 end

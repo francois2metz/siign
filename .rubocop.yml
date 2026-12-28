@@ -27,3 +27,6 @@ RSpec/MessageSpies:
 RSpec/LeakyLocalVariable:
   Exclude:
     - 'spec/siign/app_spec.rb'
+
+RSpec/MultipleMemoizedHelpers:
+  Max: 6

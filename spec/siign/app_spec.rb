@@ -12,17 +12,19 @@ RSpec.describe Siign::App do
   def app
     described_class
   end
+
   let(:db_path) { '/tmp/test.sqlite' }
   let(:tiime_password) { 'test' }
+  let(:tiime_quote_folder) { '1111' }
   let(:webhook_secret) { 'h4ck3r' }
   let(:e_signature) { instance_double(Siign::ESignature) }
-  let(:quote_notification) { instance_double(Siign::QuoteNotification) }
 
   before do
     FileUtils.rm db_path, force: true
     ENV['DB_PATH'] = db_path
     ENV['TIIME_PASSWORD'] = tiime_password
     ENV['WEBHOOK_SECRET'] = webhook_secret
+    ENV['TIIME_QUOTE_FOLDER'] = tiime_quote_folder
   end
 
   def expect_tiime_login
@@ -133,6 +135,8 @@ RSpec.describe Siign::App do
   end
 
   describe 'POST /webhook' do
+    let(:quote_notification) { instance_double(Siign::QuoteNotification) }
+
     before do
       allow(Siign::QuoteNotification).to receive(:new).and_return(quote_notification)
     end
@@ -141,52 +145,62 @@ RSpec.describe Siign::App do
       {
         event: 'request.completed',
         expected_quotation_status: 'accepted',
-        expected_notification_status: :signed
+        expected_notification_status: :signed,
+        expect_upload: true
       },
       {
         event: 'request.stopped',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       },
       {
         event: 'request.cancelled',
         expected_quotation_status: 'cancelled',
-        expected_notification_status: :aborted
+        expected_notification_status: :aborted,
+        expect_upload: false
       },
       {
         event: 'request.deleted',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       },
       {
         event: 'request.expired',
         expected_quotation_status: 'cancelled',
-        expected_notification_status: :expired
+        expected_notification_status: :expired,
+        expect_upload: false
       },
       {
         event: 'request.declined',
         expected_quotation_status: 'refused',
-        expected_notification_status: :refused
+        expected_notification_status: :refused,
+        expect_upload: false
       },
       {
         event: 'signer.signed',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       },
       {
         event: 'signer.declined',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       },
       {
         event: 'signer.skipped',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       },
       {
         event: 'signer.expired',
         expected_quotation_status: nil,
-        expected_notification_status: nil
+        expected_notification_status: nil,
+        expect_upload: false
       }
     ].each do |test|
       event = test[:event]
@@ -203,10 +217,13 @@ RSpec.describe Siign::App do
           expect(Tiime::Quotation).to receive(:find).with(id: '2').and_return(quotation)
           expect(quotation).to receive(:update)
           expect(quote_notification).to receive(:notify).with(expected_notification, 'Test Quotation', 'Awesome Client')
+          if test[:expect_upload]
+            expect(Tiime::Document).to receive(:create).with(category_id: tiime_quote_folder, file: instance_of(Siign::FakeFile))
+          end
         end
 
         post "/webhook?secret=#{webhook_secret}",
-             JSON.generate({ event: event, event_id: 'oneid', id_sign: 'idsign' }),
+             JSON.generate({ event: event, event_id: 'oneid', id_sign: 'idsign', pdf_file_base64: 'aGVsbG8=' }),
              'CONTENT_TYPE' => 'application/json'
         expect(last_response).to be_ok
         expect(quotation.status).to eql(expected_quotation) unless expected_quotation.nil?

@@ -9,6 +9,7 @@ Features:
 - Provide a simple interface for customers to sign quotes
 - Update quote status to Tiime
 - Receive notification once the quote change
+- Upload signed quote to Tiime
 
 ## Configuration
 
@@ -19,6 +20,8 @@ You should the following environment variables:
 TIIME_USER=
 # Tiime password
 TIIME_PASSWORD=
+# Tiime folder id for signed quotes, get it by looking at network request in your browser
+TIIME_QUOTE_FOLDER=
 # e-signature user id
 E_SIGNATURE_USER_ID=
 # e-signature API key
