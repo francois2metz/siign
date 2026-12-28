@@ -1,4 +1,4 @@
-FROM ruby:4.0-bookworm
+FROM ruby:4.0-trixie
 
 RUN set -eux ;\
     DEBIAN_FRONTEND=noninteractive apt-get update ;\
