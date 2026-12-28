@@ -23,7 +23,7 @@ RSpec.describe Siign::App do
     FileUtils.rm db_path, force: true
     ENV['DB_PATH'] = db_path
     ENV['TIIME_PASSWORD'] = tiime_password
-    ENV['WEBHOOK_SECRET'] = webhook_secret
+    ENV['E_SIGNATURE_WEBHOOK_SIGNATURE'] = webhook_secret
     ENV['TIIME_QUOTE_FOLDER'] = tiime_quote_folder
   end
 
@@ -222,18 +222,31 @@ RSpec.describe Siign::App do
           end
         end
 
+        t = 42
+        body = JSON.generate({ event: event, event_id: 'oneid', id_sign: 'idsign', pdf_file_base64: 'aGVsbG8=' })
+        signature = OpenSSL::HMAC.hexdigest('SHA256', webhook_secret, "#{t}.#{body}")
+
         post "/webhook?secret=#{webhook_secret}",
-             JSON.generate({ event: event, event_id: 'oneid', id_sign: 'idsign', pdf_file_base64: 'aGVsbG8=' }),
-             'CONTENT_TYPE' => 'application/json'
+             body,
+             'CONTENT_TYPE' => 'application/json', 'HTTP_X_ESIG_SIGNATURE' => "t=#{t},v1=#{signature}"
         expect(last_response).to be_ok
         expect(quotation.status).to eql(expected_quotation) unless expected_quotation.nil?
       end
     end
 
-    it 'returns a 403 when the secret dont match' do
-      post '/webhook?secret=bad',
+    it 'returns a 403 when the signature doesnt exists' do
+      post '/webhook',
            JSON.generate({ Id: 'idsign', Status: 5, Name: 'Test Quotation' }),
            'CONTENT_TYPE' => 'application/json'
+      expect(last_response).not_to be_ok
+      expect(last_response.status).to eq(403)
+    end
+
+    it 'returns a 403 when the signature dont match' do
+      post '/webhook',
+           JSON.generate({ Id: 'idsign', Status: 5, Name: 'Test Quotation' }),
+           'CONTENT_TYPE' => 'application/json',
+           'X-Esig-Signature' => 't=1797280187,v1=fd370b761260c91aa47e1d382e254510107e85d4f48c777c626d77e5a8112145'
       expect(last_response).not_to be_ok
       expect(last_response.status).to eq(403)
     end
@@ -273,7 +286,7 @@ RSpec.describe Siign::App do
           'pdftext',
           customer,
           contact,
-          webhook: "http://example.org/webhook?secret=#{webhook_secret}",
+          webhook: 'http://example.org/webhook',
           redirect: 'http://example.org/devis/3/end'
         ).and_return(double(body: { 'result' => { 'id_sign' => 'idsign' } }))
       post '/devis/3'

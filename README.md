@@ -26,10 +26,10 @@ TIIME_QUOTE_FOLDER=
 E_SIGNATURE_USER_ID=
 # e-signature API key
 E_SIGNATURE_API_KEY=
+# e-signature webhook signature
+E_SIGNATURE_WEBHOOK_SIGNATURE=
 # The path to the sqlite database
 DB_PATH=
-# The webhook secret to protect the endpoint
-WEBHOOK_SECRET=myimportantsecrettonotallowh4ck3rtosendnotification
 # The notification URL when the quote is signed, refused, expired or aborted ${msg} will be replaced by the corresponding message
 NOTIFICATION_URL=https://xxx.com?msg=${msg}
 ```

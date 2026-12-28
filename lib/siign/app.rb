@@ -92,10 +92,12 @@ module Siign
     end
 
     post '/webhook' do
-      halt 403 unless params['secret'] == ENV.fetch('WEBHOOK_SECRET', nil)
-
       request.body.rewind
-      data = JSON.parse request.body.read
+      body = request.body.read
+
+      halt 403 unless e_signature_match?(body)
+
+      data = JSON.parse body
 
       halt unless EVENT_TO_TIIME_STATUS.keys.include?(data['event'])
 
@@ -126,7 +128,7 @@ module Siign
         quote_pdf,
         customer,
         contacts.first,
-        webhook: url("/webhook?secret=#{ENV.fetch('WEBHOOK_SECRET', nil)}"),
+        webhook: url('/webhook'),
         redirect: url("/devis/#{params[:id]}/end")
       )
 
@@ -172,6 +174,15 @@ module Siign
 
     def logged?
       session[:logged] == true
+    end
+
+    def e_signature_match?(body)
+      return false if request.env['HTTP_X_ESIG_SIGNATURE'].nil?
+
+      m = /t=(\d+),v1=([a-f0-9]{64})/.match(request.env['HTTP_X_ESIG_SIGNATURE'])
+      signature = OpenSSL::HMAC.hexdigest('SHA256', ENV.fetch('E_SIGNATURE_WEBHOOK_SIGNATURE', nil),
+                                          "#{m.match(1)}.#{body}")
+      OpenSSL.secure_compare(signature, m.match(2))
     end
 
     def update_quote_status(transaction_id, status)
