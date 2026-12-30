@@ -1,4 +1,4 @@
-FROM ruby:4.0-trixie
+FROM ruby:4.1-trixie
 
 RUN set -eux ;\
     DEBIAN_FRONTEND=noninteractive apt-get update ;\
